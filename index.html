@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Image Tagger</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header id="toolbar">
+      <div class="toolbar-group">
+        <span class="app-title">Image Tagger</span>
+        <select id="dataset-select" class="select-input">
+          <option value="">Select dataset...</option>
+        </select>
+        <button id="btn-new-dataset" class="btn btn-primary">New Dataset</button>
+      </div>
+      <div class="toolbar-group tool-selector">
+        <button class="tool-btn active" data-tool="select" title="Select (V)">
+          <span class="tool-icon">&#9635;</span> Select
+        </button>
+        <button class="tool-btn" data-tool="bbox" title="Bounding Box (A)">
+          <span class="tool-icon">&#9634;</span> BBox
+        </button>
+        <button class="tool-btn" data-tool="polygon" title="Polygon (P)">
+          <span class="tool-icon">&#11039;</span> Polygon
+        </button>
+      </div>
+      <div class="toolbar-group">
+        <button id="btn-undo" class="btn" title="Undo (Ctrl+Z)">&#8617; Undo</button>
+        <button id="btn-save" class="btn" title="Save (Ctrl+S)">Save</button>
+        <button id="btn-next" class="btn" title="Next unannotated (N)">Next &#8594;</button>
+        <button id="btn-import" class="btn" title="Import COCO annotations">Import COCO</button>
+        <button id="btn-export" class="btn btn-primary" title="Export COCO">Export COCO</button>
+        <span id="save-indicator" class="save-saved">Saved</span>
+      </div>
+    </header>
+
+    <div id="workspace">
+      <aside id="image-panel">
+        <div class="panel-header">
+          <span>Images</span>
+          <span id="image-count" class="count-badge">0</span>
+          <span id="image-counter" class="image-counter"></span>
+        </div>
+        <div id="filter-bar">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="annotated">Tagged</button>
+          <button class="filter-btn" data-filter="unannotated">Untagged</button>
+        </div>
+        <div id="image-list">
+          <div class="empty-state">Select or create a dataset</div>
+        </div>
+        <div id="pagination" class="hidden">
+          <button id="btn-prev-page" class="page-btn" title="Previous page">&#8592;</button>
+          <span id="page-info">1 / 1</span>
+          <button id="btn-next-page" class="page-btn" title="Next page">&#8594;</button>
+        </div>
+      </aside>
+
+      <main id="canvas-area">
+        <div id="canvas-wrapper">
+          <canvas id="editor-canvas"></canvas>
+        </div>
+        <div id="status-bar">
+          <span id="status-tool">Select</span>
+          <span class="status-sep"></span>
+          <span id="status-image">No image loaded</span>
+          <span class="status-sep"></span>
+          <span id="status-annotations">0 annotations</span>
+          <span class="status-spacer"></span>
+          <span id="status-zoom">100%</span>
+        </div>
+      </main>
+
+      <aside id="annotation-panel">
+        <div id="quick-labels-bar">
+          <div class="panel-header">Labels <span id="ql-count" class="count-badge">0</span></div>
+          <div id="quick-labels-list"></div>
+        </div>
+        <div class="panel-header">Annotations</div>
+        <div id="annotation-list">
+          <div class="empty-state">No image selected</div>
+        </div>
+        <div id="label-editor" class="hidden">
+          <div class="panel-header">New Label</div>
+          <div class="label-input-row">
+            <input type="text" id="label-input" placeholder="Type a new label..." autocomplete="off">
+            <button id="btn-add-label">+</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="modal-overlay" class="hidden">
+    <div id="dataset-modal">
+      <h3>Create Dataset</h3>
+      <div class="form-group">
+        <label for="input-ds-name">Dataset Name</label>
+        <input type="text" id="input-ds-name" placeholder="e.g. Cats and Dogs">
+      </div>
+      <div class="form-group">
+        <label for="input-ds-path">Image Folder</label>
+        <div class="path-input-row">
+          <input type="text" id="input-ds-path" placeholder="Click Browse to pick a folder..." readonly>
+          <button id="btn-browse" class="btn btn-browse">Browse</button>
+        </div>
+      </div>
+      <div id="folder-browser" class="hidden">
+        <div class="browser-nav">
+          <button id="btn-browser-home" class="btn btn-sm" title="Home">&#8962;</button>
+          <button id="btn-browser-up" class="btn btn-sm" title="Parent folder">&#8593;</button>
+          <div id="browser-breadcrumbs"></div>
+        </div>
+        <div id="browser-list"></div>
+        <div class="browser-footer">
+          <span id="browser-current-path"></span>
+          <button id="btn-select-folder" class="btn btn-primary btn-sm">Select This Folder</button>
+        </div>
+      </div>
+      <div id="scan-progress" class="hidden">
+        <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+        <span id="progress-text">Scanning...</span>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-modal-cancel" class="btn">Cancel</button>
+        <button id="btn-modal-create" class="btn btn-primary">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="import-modal-overlay" class="hidden">
+    <div id="import-modal">
+      <h3>Import COCO Annotations</h3>
+      <p class="import-description">Upload a COCO-format JSON file with pre-generated annotations (e.g. from a foundation model). Images are matched by filename.</p>
+      <div class="import-form-group">
+        <label>Merge mode</label>
+        <select id="import-merge-mode" class="select-input import-select">
+          <option value="replace">Replace existing annotations</option>
+          <option value="merge">Merge with existing annotations</option>
+        </select>
+      </div>
+      <div id="import-drop-zone">
+        <div class="import-drop-content">
+          <span class="import-drop-icon">&#128196;</span>
+          <span class="import-drop-text">Drop COCO JSON here or click to browse</span>
+          <span class="import-drop-hint">Accepts .json files</span>
+        </div>
+        <input type="file" id="import-file-input" accept=".json" class="hidden">
+      </div>
+      <div id="import-file-info" class="hidden">
+        <span id="import-file-name"></span>
+        <button id="import-file-clear" class="import-clear-btn" title="Remove file">&#10005;</button>
+      </div>
+      <div id="import-result" class="hidden"></div>
+      <div class="modal-actions">
+        <button id="btn-import-cancel" class="btn">Cancel</button>
+        <button id="btn-import-go" class="btn btn-primary" disabled>Import</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
